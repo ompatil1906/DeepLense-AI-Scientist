@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import json
 from pathlib import Path
 
@@ -1009,3 +1010,59 @@ def test_unknown_preset_guard_keeps_the_planner_decision():
     assert last.planner_decision.action == PlannerAction.DESIGN_MODEL
     assert last.planner_decision.updated_params == {"name": "resnet50"}
     assert last.planner_decision.rationale == "try another model"
+
+
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"gap_threshold": math.nan},
+        {"gap_threshold": math.inf},
+        {"gap_threshold": True},
+        {"min_val_delta": math.nan},
+        {"min_val_delta": -0.01},
+        {"min_val_delta": True},
+        {"min_val_above_chance": math.nan},
+        {"min_val_above_chance": -0.1},
+        {"min_val_above_chance": math.inf},
+        {"max_val_regression": math.nan},
+        {"max_val_regression": -0.05},
+        {"max_val_regression": True},
+        {"min_val_accuracy": math.nan},
+        {"min_val_accuracy": -0.1},
+        {"min_val_accuracy": 1.5},
+        {"min_val_accuracy": True},
+        {"min_val_accuracy": math.inf},
+    ],
+)
+def test_run_rejects_invalid_thresholds(kwargs):
+    loop = ExperimentLoop(
+        strategy=_scripted_strategy([]),
+        train_backend=MockTrainBackend(),
+        infer_backend=MockInferBackend(),
+    )
+    with pytest.raises(ValueError):
+        asyncio.run(loop.run(
+            hypothesis="test",
+            train_ref=_ref(), val_ref=_ref(),
+            architecture=_arch(), training_config=_cfg(),
+            **kwargs,
+        ))
+
+
+def test_run_accepts_negative_gap_threshold_and_defaults():
+    # Negative gap_threshold is intentionally allowed to force every iteration.
+    loop = ExperimentLoop(
+        strategy=_scripted_strategy([]),
+        train_backend=MockTrainBackend(),
+        infer_backend=MockInferBackend(),
+    )
+    # Should not raise
+    state = asyncio.run(loop.run(
+        hypothesis="test",
+        train_ref=_ref(), val_ref=_ref(),
+        architecture=_arch(), training_config=_cfg(),
+        max_iterations=1, gap_threshold=-1.0,
+    ))
+    assert len(state.runs) == 1

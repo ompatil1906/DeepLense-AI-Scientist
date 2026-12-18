@@ -100,6 +100,29 @@ class ExperimentLoop:
     ) -> ExperimentState:
         if isinstance(patience, bool) or patience < 1:
             raise ValueError(f"patience must be >= 1, got {patience!r}")
+
+        def _check_threshold(name: str, value: float | None, *, allow_none: bool = False,
+                             allow_negative: bool = False, min_v: float | None = None,
+                             max_v: float | None = None) -> None:
+            if value is None:
+                if allow_none:
+                    return
+                raise ValueError(f"{name} must be a finite number, got None")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"{name} must be a finite number, got {value!r}")
+            if not allow_negative and value < 0:
+                raise ValueError(f"{name} must be >= 0, got {value!r}")
+            if min_v is not None and value < min_v:
+                raise ValueError(f"{name} must be >= {min_v}, got {value!r}")
+            if max_v is not None and value > max_v:
+                raise ValueError(f"{name} must be <= {max_v}, got {value!r}")
+
+        _check_threshold("gap_threshold", gap_threshold, allow_negative=True)
+        _check_threshold("min_val_delta", min_val_delta)
+        _check_threshold("min_val_above_chance", min_val_above_chance)
+        _check_threshold("max_val_regression", max_val_regression)
+        _check_threshold("min_val_accuracy", min_val_accuracy, allow_none=True, min_v=0.0, max_v=1.0)
+
         state = ExperimentState(hypothesis=hypothesis, max_iterations=max_iterations)
         arch, cfg = architecture, training_config
         best_val, no_improve = -1.0, 0
